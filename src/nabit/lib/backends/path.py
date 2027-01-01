@@ -32,6 +32,10 @@ class PathCollectionTask(CollectionTask):
         # can only use hard links if source and destination are on the same device
         use_hard_links = self.hard_links and os.stat(path).st_dev == os.stat(files_dir).st_dev
         if path.is_file():
+            if dest_path.parent != files_dir:
+                if not dest_path.parent.resolve().is_relative_to(files_dir.resolve()):
+                    raise ValueError("Output directory must be inside the bag's files directory")
+                dest_path.parent.mkdir(parents=True, exist_ok=True)
             if use_hard_links:
                 os.link(path, dest_path)
             else:
