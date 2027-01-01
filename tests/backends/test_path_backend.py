@@ -68,3 +68,40 @@ def test_output_parameter(tmp_path):
     # Verify results
     assert (dest_dir / "custom_name").is_dir()
     assert (dest_dir / "custom_name/test.txt").read_text() == "test content"
+
+def test_nested_file_output(tmp_path):
+    source = tmp_path / "data.csv"
+    source.write_text("a,b")
+    files = tmp_path / "files"
+    files.mkdir()
+    task = PathCollectionTask(source, output="reports/2026/table.csv")
+    assert task.collect(files)["response"] == {"success": True, "path": "reports/2026/table.csv"}
+    assert (files / "reports/2026/table.csv").read_text() == "a,b"
+
+    source.write_text("c,d")
+    second = task.collect(files)["response"]
+    assert second["success"]
+    assert (files / second["path"]).parent == files / "reports/2026"
+    assert (files / second["path"]).read_text() == "c,d"
+    assert (files / "reports/2026/table.csv").read_text() == "a,b"
+
+
+def test_nested_file_output_hard_link(tmp_path):
+    source = tmp_path / "original"
+    source.write_text("contents")
+    files = tmp_path / "files"
+    files.mkdir()
+    task = PathCollectionTask(source, output="raw/data.txt", hard_links=True)
+    assert task.collect(files)["response"] == {"success": True, "path": "raw/data.txt"}
+    assert (files / "raw/data.txt").samefile(source)
+
+
+def test_nested_output_requires_a_parent_in_the_bag(tmp_path):
+    source = tmp_path / "original"
+    source.write_text("contents")
+    files = tmp_path / "files"
+    files.mkdir()
+    for output in ["../other/data.txt", tmp_path / "other/data.txt"]:
+        result = PathCollectionTask(source, output=output).collect(files)
+        assert not result["response"]["success"]
+        assert not (tmp_path / "other").exists()
